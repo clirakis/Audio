@@ -129,7 +129,7 @@ private:
     int32_t    fVolume;           /*! Set input volume level -- Calibrate */
 
     Analysis  *fAnalysis;         /*! tools to analyze data. */
-    char      *fNote;
+    std::string fNote;
   
     /* Private functions. ==============================  */
 

@@ -215,7 +215,6 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
     fDefault         = false;
     fVolume          =    50;
     fDataLog         = NULL;
-    fNote            = NULL;
     
     if(!ConfigFile)
     {
@@ -265,7 +264,11 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
     fn       = NULL;
     if (fLogging)
     {
-        fNote = strdup(Note);
+	if (Note)
+	{
+	    fNote = Note;
+	}
+
 	fn = new FileName("Accelerometer", "acc", One_Day);
 	OpenLogFile();
     }
@@ -318,7 +321,6 @@ AudioLog::~AudioLog(void)
 			 "Failed to write config file.\n");
     }
     free(fConfigFileName);
-    free(fNote);
     delete fAnalysis;
 
     // Close and delete logger.
@@ -1077,12 +1079,12 @@ ostream& operator<<(ostream& os, const AudioLog &mm)
        << "NChannels: " << mm.fData.nChannels << endl
        << "Volume: " << mm.fVolume << endl
        << "Note: " ;
-    if (mm.fNote)
+    // Truncate note.
+    if (mm.fNote.size()>0)
     {
-        // Truncate note.
-        memset (note, 0, sizeof(note));
-        strncpy( note, mm.fNote, sizeof(note));
-        os << note;
+	memset (note, 0, sizeof(note));
+	strncpy( note, mm.fNote.c_str(), sizeof(note));
+	os << note;
     }
     os << endl;
     SET_DEBUG_STACK;
