@@ -6,6 +6,7 @@
 #	Modified	by	Reason
 # 	--------	--	------
 #	28-Feb-25       CBL     Original
+#       07-Dec-26       CBL     Mac OSX version
 #
 # dependencies
 # libconfig++
@@ -29,27 +30,22 @@ ARFLAGS = -r
 # 
 CFLAGS = -g -Wall -DPOSIX $(INCLUDE) $(DEFINES) 
 # LIBPATH defined externally for more stuff if necessary.
-LIBDIR = /opt/local/lib
-LDFLAGS = -L$(LIBDIR) $(LIBPATH) $(LIBS)  -lm -lpthread 
+LIBDIR = -L/opt/local/lib -L$(HOME)/lib_Linux
+LDFLAGS = $(LIBDIR) $(LIBPATH) $(LIBS)  -lm -lpthread 
 
 #
 # Compile time resolution.
 #
-INCLUDE = -I/opt/local/include -DMAC
-LIBS =  -lconfig++ -lportaudio -lfftw3
+INCLUDE = -I/opt/local/include -I$(HOME)/common/utility -DMAC
+LIBS =  -lutility -lconfig++ -lportaudio -lfftw3
 
 
 # Rules to make the object files depend on the sources.
 SRC     = 
-SRCCPP  = main.cpp MainModule.cpp Analysis.cpp UserSignals.cpp \
-	filename.cpp precisetime.cpp  CLogger.cpp \
-	CObject.cpp debug.cpp
-
+SRCCPP  = main.cpp AudioLog.cpp Analysis.cpp UserSignals.cpp 
 SRCS    = $(SRC) $(SRCCPP)
 
-HEADERS = MainModule.hh Analysis.hh UserSignals.hh Version.hh \
-	filename.hh precisetime.hh CLogger.hh \
-	CObject.hh debug.hh
+HEADERS = AudioLog.hh Analysis.hh UserSignals.hh Version.hh 
 
 # Rules to make the object files depend on the sources.
 OBJSC   = ${SRC:.c=.o}

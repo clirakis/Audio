@@ -119,7 +119,7 @@ void Terminate (int sig)
     case SIGSYS:               // 
         snprintf( msg, sizeof(msg), " SIGSYS ");
         break;
-#ifndef MAC
+#ifndef __APPLE__
      case SIGPWR:               // 
         snprintf( msg, sizeof(msg), " SIGPWR ");
         break;
@@ -230,7 +230,7 @@ void SetSignals(void)
     signal (SIGTERM, Terminate);   // Termination request 
     signal (SIGSTOP, Terminate);   // 
     signal (SIGSYS, Terminate);    // 
-#ifndef MAC
+#ifndef __APPLE__
     signal (SIGSTKFLT, Terminate); // 
     signal (SIGPWR, Terminate);    // 
 #endif
