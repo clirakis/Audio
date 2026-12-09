@@ -189,9 +189,10 @@ int main(int argc, char **argv)
 
 	if (pModule->Error() == 0)
 	{
-	    cout << *pModule;
+	    cout << "Stream created." << *pModule;
 	    if (ScanForDevices)
 	    {
+		cout << "User requested device dump. ===============" << endl;
 	        pModule->EnumerateAvailable();
 	    }
 	    else

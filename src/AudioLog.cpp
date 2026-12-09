@@ -194,7 +194,6 @@ static int playCallback( const void *inputBuffer, void *outputBuffer,
 AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
 {
     CLogger *pLogger = CLogger::GetThis();
-    PaError err = paNoError;
     ostringstream oss;
 
     /* Store the this pointer. */
@@ -207,7 +206,7 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
     /* Default values if config file does not exist. */
 
     fLogging         = true;
-    fSampleRate      = 44000;
+    fSampleRate      = 44100;
     fFramesPerBuffer =   512;
     fNSeconds        =     5; // Seconds
     fInput           =     0; // Pa_GetDefaultInputDevice
@@ -215,6 +214,7 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
     fDefault         = false;
     fVolume          =    50;
     fDataLog         = NULL;
+    fData.recordedSamples = NULL;
     
     if(!ConfigFile)
     {
@@ -224,9 +224,22 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
 
     fConfigFileName = strdup(ConfigFile);
 
+    if(!ReadConfiguration())
+    {
+	SetError(ECONFIG_READ_FAIL,__LINE__);
+	return;
+    }
+
     // Initalize PortAudio!
-    err = Pa_Initialize();
-    if( err != paNoError )
+    PaError err = Pa_Initialize();
+
+    if( err == paNoError )
+    {
+	pLogger->LogTime(" Pa_Initialize succeeds.\n");
+	pLogger->Log("# Device count: %d\n", Pa_GetDeviceCount());
+	pLogger->Log("# Default input device: %d\n", Pa_GetDefaultInputDevice());
+    }
+    else
     {
         pLogger->LogError(__FILE__, __LINE__, 'F',
 			  "Initialization Error. ");
@@ -235,19 +248,60 @@ AudioLog::AudioLog(const char* ConfigFile, const char *Note) : CObject()
         return;
     }
 
-    if(!ReadConfiguration())
+
+    if (fOutput < 0)
     {
-	SetError(ECONFIG_READ_FAIL,__LINE__);
-	return;
+	fOutput = Pa_GetDefaultOutputDevice();
+        pLogger->Log("# User selected default output device: %d\n",
+		     fOutput);
     }
+    if (fDefault)
+    {
+	fInput  = Pa_GetDefaultInputDevice();
+	fOutput = Pa_GetDefaultOutputDevice();
+        pLogger->Log("# User selected default device, input: %d, output %d\n",
+		     fInput, fOutput);
+    }
+
+
+    /* DEBUG CODE */
+    if(Debug(1))
+    {
+	printf("Pa_Initialize: %d (%s)\n", err, Pa_GetErrorText(err));
+	printf("Device count: %d\n", Pa_GetDeviceCount());
+	printf("Default input device: %d\n", Pa_GetDefaultInputDevice());
+    }
+
 
     /* USER POST CONFIGURATION STUFF. */
     // Setup data array
     // Setup frame size. 
+    // 08-Dec-26
+    const PaDeviceInfo* deviceInfo = Pa_GetDeviceInfo(fInput);
+    if(deviceInfo == NULL)
+    {
+	cerr << "Error on getting device info on input: " << fInput << endl;
+    }
+
+    if (!deviceInfo || deviceInfo->maxInputChannels <= 0)
+    {
+	pLogger->LogError(__FILE__, __LINE__, 'F',
+                     "Invalid input device.");
+	SetError(ENO_DEVICE, __LINE__);
+	return;
+    }
+
+    fData.nChannels = deviceInfo->maxInputChannels;
+
+    fData.maxFrameIndex = fTotalFrames = fNSeconds * fSampleRate;
+
+    fData.frameIndex = 0;
+    fNSamples = fTotalFrames * fData.nChannels;
+#if 0
     fData.maxFrameIndex = fTotalFrames = fNSeconds * fSampleRate; 
     fData.frameIndex = 0;
     fNSamples = fTotalFrames * Pa_GetDeviceInfo( fInput )->maxInputChannels;
-    
+#endif
     /* From now on, recordedSamples is initialised. */
     fData.recordedSamples = new SAMPLE[fNSamples];
     
@@ -324,10 +378,12 @@ AudioLog::~AudioLog(void)
     delete fAnalysis;
 
     // Close and delete logger.
-    fDataLog->close();
-    // This will close and flush the existing logfile.
-    delete fDataLog;
-    
+    if(fDataLog)
+    {
+	fDataLog->close();
+	// This will close and flush the existing logfile.
+	delete fDataLog;
+    }
     // Free the file naming tool. 
     if (fn)
       delete fn;
@@ -403,12 +459,17 @@ bool AudioLog::Record(void)
         SET_DEBUG_STACK;
         return false;
     }
-    printf("\n=== Now recording!! Please speak into the microphone. ===\n"); fflush(stdout);
-
+    if (Debug(1))
+    {
+	printf("\n=== Now recording!! Please speak into the microphone. ===\n"); fflush(stdout);
+    }
     while( (( err = Pa_IsStreamActive( stream ) ) == 1 ) && fRun)
     {
         Pa_Sleep(1000);
-        printf("index = %d\n", fData.frameIndex ); fflush(stdout);
+	if (Debug(1))
+	{
+	    printf("index = %d\n", fData.frameIndex ); fflush(stdout);
+	}
     }
     if( err < 0 )
     {
@@ -773,19 +834,19 @@ bool AudioLog::ReadConfiguration(void)
 
     delete pCFG;
     pCFG = 0;
-    if (fOutput < 0)
-    {
-	fOutput = Pa_GetDefaultOutputDevice();
-        pLogger->Log("# User selected default output device: %d\n",
-		     fOutput);
-    }
-    if (fDefault)
-    {
-	fInput  = Pa_GetDefaultInputDevice();
-	fOutput = Pa_GetDefaultOutputDevice();
-        pLogger->Log("# User selected default device, input: %d, output %d\n",
-		     fInput, fOutput);
-    }
+//     if (fOutput < 0)
+//     {
+// 	fOutput = Pa_GetDefaultOutputDevice();
+//         pLogger->Log("# User selected default output device: %d\n",
+// 		     fOutput);
+//     }
+//     if (fDefault)
+//     {
+// 	fInput  = Pa_GetDefaultInputDevice();
+// 	fOutput = Pa_GetDefaultOutputDevice();
+//         pLogger->Log("# User selected default device, input: %d, output %d\n",
+// 		     fInput, fOutput);
+//     }
     SET_DEBUG_STACK;
     return true;
 }
@@ -875,12 +936,11 @@ void AudioLog::EnumerateAvailable(void)
     SET_DEBUG_STACK;
     //CLogger *pLogger = CLogger::GetThis();
     const   PaDeviceInfo *deviceInfo;
-    uint32_t numDevices;
     ClearError(__LINE__);
     
     cout << "Default Input Device: " << Pa_GetDefaultInputDevice() << endl;
     cout << "Default Output Device: " << Pa_GetDefaultOutputDevice() << endl;
-    numDevices = Pa_GetDeviceCount();
+    PaDeviceIndex numDevices = Pa_GetDeviceCount();
     if( numDevices < 0 )
     {
         cout << "ERROR: Pa_CountDevices returned: " << numDevices  << endl;
@@ -888,7 +948,7 @@ void AudioLog::EnumerateAvailable(void)
         return;
     }
     cout << "Number of avaiable devices: " << numDevices << endl;
-    for( uint32_t i=0; i<numDevices; i++ )
+    for( PaDeviceIndex i=0; i<numDevices; i++ )
     {
         deviceInfo = Pa_GetDeviceInfo( i );
 	cout << i << ", " << deviceInfo->name
@@ -1030,6 +1090,7 @@ bool AudioLog::WriteLogHeader(void)
     bool rc = true;
     ClearError(__LINE__);
 
+    // CBL
     oss << *this;
     int32_t n = oss.tellp();
     fDataLog->write(oss.str().data(), n);

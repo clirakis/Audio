@@ -28,7 +28,7 @@ ARFLAGS = -r
 #
 # Other useful defines.
 # 
-CFLAGS = -g -Wall -DPOSIX $(INCLUDE) $(DEFINES) 
+CFLAGS = -g -Wall -O0 -DPOSIX $(INCLUDE) $(DEFINES) 
 # LIBPATH defined externally for more stuff if necessary.
 #LIBDIR = /opt/local/lib
 LIBDIR  = $(HOME)/lib_Linux
